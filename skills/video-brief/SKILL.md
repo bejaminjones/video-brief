@@ -5,15 +5,17 @@ description: Use when given a video URL (YouTube or any yt-dlp-supported site) t
 
 # Video Brief
 
-Turn a video URL into a structured brief: metadata → transcript → summary, saved as markdown. With `--verify`, also fact-check the video's factual claims with parallel agents.
+Turn a video into a structured brief: metadata → transcript → summary, saved as markdown. The source can be a **remote URL** (YouTube or any yt-dlp-supported site) or a **local video/audio file path** (users may drag a file into the terminal to supply the path). With `--verify`, also fact-check the video's factual claims with parallel agents.
 
 ## Stage 1 — Fetch
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/skills/video-brief/get_transcript.sh" "<url>" <scratchpad-dir>/video
+"${CLAUDE_PLUGIN_ROOT}/skills/video-brief/get_transcript.sh" "<url-or-file>" <scratchpad-dir>/video
 ```
 
-Produces `metadata.json` + `transcript.txt`. Exit codes: 1 = yt-dlp missing (offer the printed install command, stop); 2 = video inaccessible (report the reason, stop); 3 = no subtitles and no Whisper — if the user wants transcription, offer the install command; otherwise summarize from `metadata.json`'s description only and label the brief as description-only.
+Pass the URL or the local file path as the first argument — the script detects which it is. A local file skips yt-dlp entirely: metadata comes from `ffprobe` and the transcript from Whisper.
+
+Produces `metadata.json` + `transcript.txt`. Exit codes: 1 = missing dependency (yt-dlp for URLs, or ffmpeg for local files — offer the printed install command, stop); 2 = video inaccessible / file unreadable (report the reason, stop); 3 = no transcript obtainable — for a local file or a subtitle-less remote video this means Whisper isn't installed; offer the printed install command. For remote videos only, you may instead summarize from `metadata.json`'s description and label the brief as description-only (local files have no description, so Whisper is required).
 
 ## Stage 2 — Summarize
 

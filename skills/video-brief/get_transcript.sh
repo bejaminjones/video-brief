@@ -1,14 +1,87 @@
 #!/bin/bash
-# get_transcript.sh <video-url> <output-dir>
+# get_transcript.sh <video-url-or-file> <output-dir>
 # Fetches video metadata and a plain-text transcript.
+# Accepts a remote URL (any yt-dlp-supported site) OR a local video/audio file path.
 # Writes: <output-dir>/metadata.json and <output-dir>/transcript.txt
 # Exit codes: 0 ok | 1 missing dependency | 2 video inaccessible | 3 no transcript obtainable
 set -uo pipefail
 
-URL="${1:?usage: get_transcript.sh <video-url> <output-dir>}"
-OUT="${2:?usage: get_transcript.sh <video-url> <output-dir>}"
+SRC="${1:?usage: get_transcript.sh <video-url-or-file> <output-dir>}"
+OUT="${2:?usage: get_transcript.sh <video-url-or-file> <output-dir>}"
 mkdir -p "$OUT"
 
+# Transcribe a local media file (video or audio) with Whisper.
+# $1 = path to the media file. Writes "$OUT/transcript.txt" or exits non-zero.
+whisper_transcribe() {
+  local MEDIA="$1"
+  if ! command -v whisper >/dev/null; then
+    echo "ERROR: no subtitles available and whisper is not installed." >&2
+    echo "Install with: pip3 install openai-whisper  (or: brew install openai-whisper)" >&2
+    exit 3
+  fi
+  if ! whisper "$MEDIA" --model base --language en --output_format txt --output_dir "$OUT" >/dev/null 2>&1; then
+    echo "ERROR: whisper transcription failed." >&2
+    exit 3
+  fi
+  local STEM; STEM=$(basename "$MEDIA"); STEM="${STEM%.*}"
+  if [ ! -f "$OUT/$STEM.txt" ]; then
+    echo "ERROR: whisper produced no transcript." >&2
+    exit 3
+  fi
+  mv "$OUT/$STEM.txt" "$OUT/transcript.txt"
+}
+
+# ======================================================================
+# Local file branch — no network, no yt-dlp. Metadata via ffprobe,
+# transcript via Whisper (Whisper reads video directly through ffmpeg).
+# ======================================================================
+if [ -f "$SRC" ]; then
+  if ! command -v ffprobe >/dev/null; then
+    echo "ERROR: ffprobe (part of ffmpeg) not found. Install with: brew install ffmpeg" >&2
+    exit 1
+  fi
+  ABS=$(cd "$(dirname "$SRC")" && pwd)/$(basename "$SRC")
+  if ! ffprobe -v quiet -print_format json -show_format "$SRC" 2>/dev/null \
+    | python3 -c '
+import json, os, sys
+d = json.load(sys.stdin)
+fmt = d.get("format", {}) or {}
+path = sys.argv[2]
+stem = os.path.splitext(os.path.basename(path))[0]
+title = (fmt.get("tags") or {}).get("title") or stem
+try:
+    dur = int(float(fmt.get("duration") or 0))
+except (TypeError, ValueError):
+    dur = 0
+dstr = f"{dur//3600}:{(dur%3600)//60:02d}:{dur%60:02d}" if dur >= 3600 else f"{dur//60}:{dur%60:02d}"
+out = {
+    "id": os.path.basename(path),
+    "title": title,
+    "channel": None,
+    "uploader": None,
+    "upload_date": None,
+    "duration": dur,
+    "duration_string": dstr,
+    "view_count": None,
+    "webpage_url": path,
+    "description": None,
+}
+json.dump(out, open(sys.argv[1], "w"), indent=1)
+' "$OUT/metadata.json" "$ABS"; then
+    echo "ERROR: could not read local file with ffprobe: $SRC" >&2
+    exit 2
+  fi
+  echo "Local file — no subtitles; transcribing with Whisper (this can take a while)..." >&2
+  whisper_transcribe "$SRC"
+  echo "OK whisper (local): $OUT/transcript.txt ($(wc -w < "$OUT/transcript.txt" | tr -d ' ') words)"
+  echo "metadata: $OUT/metadata.json"
+  exit 0
+fi
+
+# ======================================================================
+# Remote URL branch — yt-dlp for metadata + subtitles, Whisper fallback.
+# ======================================================================
+URL="$SRC"
 if ! command -v yt-dlp >/dev/null; then
   echo "ERROR: yt-dlp not found. Install with: brew install yt-dlp" >&2
   exit 1
@@ -61,25 +134,13 @@ PY
 fi
 
 # --- Whisper fallback ---
-WHISPER=""
-command -v whisper >/dev/null && WHISPER="whisper"
-if [ -z "$WHISPER" ]; then
-  echo "ERROR: no subtitles available and whisper is not installed." >&2
-  echo "Install with: pip3 install openai-whisper  (or: brew install openai-whisper)" >&2
-  exit 3
-fi
-
 DUR=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("duration") or 0)' "$OUT/metadata.json")
 echo "No subtitles — falling back to Whisper transcription (video is ${DUR}s; expect roughly 1/4 that to transcribe)..." >&2
 if ! yt-dlp -f bestaudio -x --audio-format m4a -o "$OUT/audio.%(ext)s" "$URL" >/dev/null 2>&1; then
   echo "ERROR: audio download failed." >&2
   exit 3
 fi
-if ! $WHISPER "$OUT/audio.m4a" --model base --language en --output_format txt --output_dir "$OUT" >/dev/null 2>&1; then
-  echo "ERROR: whisper transcription failed." >&2
-  exit 3
-fi
-mv "$OUT/audio.txt" "$OUT/transcript.txt"
+whisper_transcribe "$OUT/audio.m4a"
 rm -f "$OUT/audio.m4a"
 echo "OK whisper: $OUT/transcript.txt ($(wc -w < "$OUT/transcript.txt" | tr -d ' ') words)"
 echo "metadata: $OUT/metadata.json"
