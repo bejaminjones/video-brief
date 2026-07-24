@@ -9,7 +9,7 @@
     {
       "name": "video-brief",
       "description": "Turn a video URL (YouTube or any yt-dlp-supported site) into a structured brief — metadata, transcript, and summary — with optional parallel-agent fact-checking.",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "source": "./",
       "author": {
         "name": "Ben Jones"

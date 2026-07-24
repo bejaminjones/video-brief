@@ -47,9 +47,33 @@ Write `~/Documents/video-briefs/YYYY-MM-DD-<title-slug>.md` (create the dir if m
 - Channel / URL / uploaded / duration / views / date checked
 
 ## Summary        (Stage 2 output)
-## Fact-check     (Stage 3 output + sources list — omit section if not run)
+## Fact-check     (see layout below — omit the whole section if --verify wasn't run)
 ## Transcript     (full text)
 ```
+
+**Fact-check layout.** Group verdicts under **Accurate / Stretched / False / Unclear** headings. Under each, list every claim as its **verbatim transcript snippet** in a blockquote, immediately followed by the verdict line — so each judgement sits directly beside the words it was checked against:
+
+```markdown
+## Fact-check
+
+### ❌ False
+> "…verbatim transcript quote…"
+**False** — <the actual figure / what's true>. [source](url)
+
+### ⚠️ Stretched
+> "…quote…"
+**Partly accurate** — <real number + the framing that overreaches>. [source](url)
+
+### ✅ Accurate
+> "…quote…"
+**Accurate** — <confirmation>. [source](url)
+
+### ❓ Unclear
+> "…garbled or ambiguous quote…"
+Transcript ambiguous — <the readings that disagree and how the verdict flips>.
+```
+
+Omit any heading that has no claims. The blockquotes double as anchors into the full transcript saved below.
 
 Deliver the summary (and fact-check) in chat with the saved path. Don't paste the transcript into chat.
 
