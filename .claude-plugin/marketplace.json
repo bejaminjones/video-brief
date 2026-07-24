@@ -1,0 +1,20 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "video-brief",
+  "description": "Video Brief — a Claude Code skill that turns a video URL into a structured, fact-checkable brief.",
+  "owner": {
+    "name": "Ben Jones"
+  },
+  "plugins": [
+    {
+      "name": "video-brief",
+      "description": "Turn a video URL (YouTube or any yt-dlp-supported site) into a structured brief — metadata, transcript, and summary — with optional parallel-agent fact-checking.",
+      "version": "1.0.0",
+      "source": "./",
+      "author": {
+        "name": "Ben Jones"
+      },
+      "category": "productivity"
+    }
+  ]
+}
