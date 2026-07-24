@@ -28,9 +28,15 @@ Read the transcript and metadata, then write a brief with these parts, in order:
 
 ## Stage 3 — Verify (only when `--verify` passed)
 
-1. Extract the factual claims and cluster into ~3 thematic groups.
-2. Dispatch one general-purpose agent per cluster **in parallel** (single message, multiple Agent calls). Each prompt must include: today's date, the claims verbatim, the named sources to check first, and this requirement: *for each claim return VERDICT (accurate / partly accurate / misleading / false / unverifiable) + the actual figure + source URL; primary sources preferred*.
-3. Synthesize into three groups — **Accurate / Stretched / False** — noting where a real number was given a false framing (rankings and "highest in the world" claims are the usual offenders).
+1. **Extract claims — with confidence.** Pull each factual claim, and for every one record two things: the **verbatim transcript snippet** it came from, and an **extraction confidence**:
+   - *clear* — the claim is stated unambiguously in the transcript.
+   - *ambiguous* — the phrasing is unclear or likely garbled: mangled or run-together numbers, homophones, an unclear antecedent ("it"/"they" with no obvious referent), or auto-caption artifacts.
+
+   This is the dominant failure mode: a bad transcript yields a wrong claim, and the agent then faithfully verifies a strawman. Flagging it here is what stops that. Cluster the claims into ~3 thematic groups.
+2. **Verify.** Dispatch one general-purpose agent per cluster **in parallel** (single message, multiple Agent calls). Each prompt must include: today's date; for every claim its verbatim snippet, the paraphrased claim, and its confidence flag; the named sources to check first; and these requirements:
+   - Return VERDICT (accurate / partly accurate / misleading / false / unverifiable) + the actual figure + source URL; primary sources preferred.
+   - For a claim flagged *ambiguous*: verify what the snippet most plausibly means, but if the ambiguity is load-bearing — a different reading flips the verdict — return **"unclear — transcript ambiguous"** and name the readings weighed. Do not resolve ambiguity by guessing.
+3. **Synthesize** into **Accurate / Stretched / False**, plus an **Unclear** group for claims blocked by transcript ambiguity. Keep *Unclear* (a transcript problem) separate from *unverifiable — no source found* (a sourcing problem). Note where a real number was given a false framing (rankings and "highest in the world" claims are the usual offenders).
 
 ## Stage 4 — Save and report
 
@@ -52,3 +58,4 @@ Deliver the summary (and fact-check) in chat with the saved path. Don't paste th
 - Trusting the title — summarize from the transcript; titles routinely promise content that never appears.
 - Fact-check agents returning prose without URLs — the verdict format above is required, not optional.
 - Running verification agents sequentially — dispatch the cluster agents in one message.
+- Silently resolving a garbled or ambiguous claim — flag it *ambiguous* and pass the verbatim snippet; a confident verdict on a misheard number is worse than an honest "unclear".
