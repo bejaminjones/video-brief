@@ -44,9 +44,16 @@ Examples:
 
 The skill degrades gracefully: for a remote video with no subtitles and no Whisper installed, it summarizes from the video's description and labels the brief as description-only.
 
+## Fact-checking (`--verify`)
+
+When you pass `--verify`, the skill extracts the video's factual claims and dispatches parallel agents to check them against primary sources. Two things make the output trustworthy rather than just plausible:
+
+- **Ambiguity is flagged, not guessed.** Each claim is tagged at extraction time, and where a garbled or ambiguous transcript line would flip the verdict, it comes back **Unclear** — with the competing readings named — instead of a confident false. (A misheard number is the most common way naive fact-checking goes wrong.)
+- **Every verdict sits beside its source.** Findings are grouped **Accurate / Stretched / False / Unclear**, and each one is pinned directly under the verbatim transcript quote it was checked against — so you can see exactly what was judged, next to the words that were judged.
+
 ## Output
 
-Briefs are written to `~/Documents/video-briefs/YYYY-MM-DD-<title-slug>.md` with a summary, an optional fact-check section, and the full transcript.
+Briefs are written to `~/Documents/video-briefs/YYYY-MM-DD-<title-slug>.md` with a summary, the full transcript, and — when `--verify` is used — the grouped, quote-anchored fact-check described above.
 
 ## License
 
